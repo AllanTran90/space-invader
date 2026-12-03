@@ -38,6 +38,7 @@ export function initGame() {
   function resetGame() {
     level = 1;
     player = createPlayer(W, H);
+    clearTimeout(playerStats.rapidTimer);
     playerStats = { ...DEFAULT_PLAYER_STATS };
 
     enemies = spawnEnemies(level);
@@ -57,7 +58,13 @@ export function initGame() {
   // INPUT
   // -------------------
 
+  const GAME_KEYS = [" ", "arrowleft", "arrowright", "arrowup", "arrowdown"];
+
   window.addEventListener("keydown", e => {
+    // Förhindra att sidan scrollar när man spelar
+    if (GAME_KEYS.includes(e.key.toLowerCase())) {
+      e.preventDefault();
+    }
     keys.add(e.key.toLowerCase());
   });
 
@@ -95,6 +102,8 @@ export function initGame() {
         if (playerHealth <= 0) {
           gameOver = true;
         }
+      } else if (enemyBullets[i].y > H) {
+        enemyBullets.splice(i, 1);
       }
     }
   }
@@ -146,7 +155,12 @@ export function initGame() {
     enemyShoot();
     updateEnemyBullets();
     handleCollisions();
-    updatePowerUps(powerUps, player, playerStats, rectsOverlap);
+    updatePowerUps(powerUps, player, playerStats, rectsOverlap, H);
+
+    // Game over om en fiende når ner till spelaren
+    if (enemies.some(e => e.y + e.h >= player.y)) {
+      gameOver = true;
+    }
 
     // Next level
     if (enemies.length === 0) {

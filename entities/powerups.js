@@ -1,3 +1,8 @@
+import { DEFAULT_PLAYER_STATS } from "./player.js";
+
+const RAPID_FIRE_RATE = 50;
+const RAPID_DURATION = 5000;
+
 export function spawnPowerUp(x, y) {
   return {
     x,
@@ -9,7 +14,7 @@ export function spawnPowerUp(x, y) {
   };
 }
 
-export function updatePowerUps(powerUps, player, stats, overlapFn) {
+export function updatePowerUps(powerUps, player, stats, overlapFn, canvasHeight) {
 
   for (let i = powerUps.length - 1; i >= 0; i--) {
 
@@ -17,14 +22,16 @@ export function updatePowerUps(powerUps, player, stats, overlapFn) {
 
     if (overlapFn(powerUps[i], player)) {
 
-      const originalFireRate = stats.fireRate;
+      stats.fireRate = RAPID_FIRE_RATE;
 
-      stats.fireRate = 50;
+      // Ny power-up förlänger effekten istället för att stapla timers
+      clearTimeout(stats.rapidTimer);
+      stats.rapidTimer = setTimeout(() => {
+        stats.fireRate = DEFAULT_PLAYER_STATS.fireRate;
+      }, RAPID_DURATION);
 
-      setTimeout(() => {
-        stats.fireRate = originalFireRate;
-      }, 5000);
-
+      powerUps.splice(i, 1);
+    } else if (powerUps[i].y > canvasHeight) {
       powerUps.splice(i, 1);
     }
   }
