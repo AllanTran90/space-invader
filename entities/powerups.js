@@ -1,4 +1,5 @@
 import { DEFAULT_PLAYER_STATS } from "./player.js";
+import { MAX_HEALTH, ENEMY_SCORE } from "../core/constants.js";
 
 export const EFFECT_DURATION = 5000;
 const RAPID_FIRE_RATE = 50;
@@ -72,4 +73,28 @@ export function updatePowerUps(powerUps, player, stats, overlapFn, canvasHeight,
   }
 
   return collected;
+}
+
+// Effekter som påverkar spelomgången (inte bara spelarens stats).
+// Räknar också upp hur många av varje typ som fångats.
+export function applyPowerUp(state, type) {
+  state.collectedCounts[type]++;
+
+  if (type === "life") {
+    state.playerHealth = Math.min(MAX_HEALTH, state.playerHealth + 1);
+  } else if (type === "bomb") {
+    detonateBomb(state);
+  }
+}
+
+// Rensar alla fiendekulor och spränger den nedersta fienderaden
+function detonateBomb(state) {
+  state.enemyBullets = [];
+
+  if (state.enemies.length === 0) return;
+
+  const bottomY = Math.max(...state.enemies.map(e => e.y));
+  const before = state.enemies.length;
+  state.enemies = state.enemies.filter(e => e.y !== bottomY);
+  state.score += (before - state.enemies.length) * ENEMY_SCORE;
 }
