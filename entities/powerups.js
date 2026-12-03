@@ -14,11 +14,11 @@ export function spawnPowerUp(x, y) {
   };
 }
 
-export function updatePowerUps(powerUps, player, stats, overlapFn, canvasHeight) {
+export function updatePowerUps(powerUps, player, stats, overlapFn, canvasHeight, dt) {
 
   for (let i = powerUps.length - 1; i >= 0; i--) {
 
-    powerUps[i].y += powerUps[i].speed;
+    powerUps[i].y += powerUps[i].speed * dt;
 
     if (overlapFn(powerUps[i], player)) {
 
