@@ -65,15 +65,20 @@ space-invader/
 ├── css/
 │   └── style.css       # Page styling
 ├── core/
-│   ├── game.js         # Game loop, collisions, HUD and drawing
+│   ├── game.js         # Starts the game and runs the game loop
+│   ├── state.js        # All state for a game round (score, lives, level...)
+│   ├── constants.js    # Shared game constants
+│   ├── input.js        # Keyboard input
+│   ├── collisions.js   # Bullets vs enemies/player, enemies reaching the player
 │   └── utils.js        # Helper functions (collision check)
 ├── entities/
 │   ├── player.js       # The player and its stats
 │   ├── enemies.js      # Enemy waves and their movement
 │   ├── bullets.js      # Player bullets (including multishot)
+│   ├── enemyBullets.js # Enemy shooting and enemy bullets
 │   └── powerups.js     # Power-up types and their effects
 └── ui/
-    └── ui.js           # UI helper functions (not used yet)
+    └── render.js       # Draws the game, HUD and game over screen
 ```
 
 ## Built with
