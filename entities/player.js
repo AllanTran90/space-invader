@@ -14,12 +14,12 @@ export function createPlayer(W, H) {
   };
 }
 
-export function movePlayer(player, keys, stats, W) {
+export function movePlayer(player, keys, stats, W, dt) {
   if (keys.has("arrowleft") || keys.has("a"))
-    player.x -= stats.moveSpeed;
+    player.x -= stats.moveSpeed * dt;
 
   if (keys.has("arrowright") || keys.has("d"))
-    player.x += stats.moveSpeed;
+    player.x += stats.moveSpeed * dt;
 
  player.x = Math.max(0, Math.min(W - player.w, player.x));
 }

@@ -8,9 +8,9 @@ export function shoot(player, stats) {
   };
 }
 
-export function updateBullets(bullets) {
+export function updateBullets(bullets, dt) {
   for (let i = bullets.length - 1; i >= 0; i--) {
-    bullets[i].y -= bullets[i].speed;
+    bullets[i].y -= bullets[i].speed * dt;
 
     if (bullets[i].y + bullets[i].h < 0) {
       bullets.splice(i, 1);

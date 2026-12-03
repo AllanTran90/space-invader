@@ -76,8 +76,8 @@ export function initGame() {
   // ENEMY SHOOT
   // -------------------
 
-  function enemyShoot() {
-    if (Math.random() < 0.01 && enemies.length > 0) {
+  function enemyShoot(dt) {
+    if (Math.random() < 0.01 * dt && enemies.length > 0) {
       const shooter = enemies[Math.floor(Math.random() * enemies.length)];
 
       enemyBullets.push({
@@ -90,10 +90,10 @@ export function initGame() {
     }
   }
 
-  function updateEnemyBullets() {
+  function updateEnemyBullets(dt) {
     for (let i = enemyBullets.length - 1; i >= 0; i--) {
 
-      enemyBullets[i].y += enemyBullets[i].speed;
+      enemyBullets[i].y += enemyBullets[i].speed * dt;
 
       if (rectsOverlap(enemyBullets[i], player)) {
         enemyBullets.splice(i, 1);
@@ -139,23 +139,23 @@ export function initGame() {
   // UPDATE
   // -------------------
 
-  function update(time) {
+  function update(time, dt) {
 
     if (gameOver) return;
 
-    movePlayer(player, keys, playerStats, W);
+    movePlayer(player, keys, playerStats, W, dt);
 
     if (keys.has(" ") && time - lastShot > playerStats.fireRate) {
       bullets.push(shoot(player, playerStats));
       lastShot = time;
     }
 
-    updateEnemies(enemies, W);
-    updateBullets(bullets);
-    enemyShoot();
-    updateEnemyBullets();
+    updateEnemies(enemies, W, dt);
+    updateBullets(bullets, dt);
+    enemyShoot(dt);
+    updateEnemyBullets(dt);
     handleCollisions();
-    updatePowerUps(powerUps, player, playerStats, rectsOverlap, H);
+    updatePowerUps(powerUps, player, playerStats, rectsOverlap, H, dt);
 
     // Game over om en fiende når ner till spelaren
     if (enemies.some(e => e.y + e.h >= player.y)) {
@@ -228,8 +228,17 @@ export function initGame() {
     }
   }
 
+  // dt = 1 motsvarar en bildruta i 60 fps, så alla hastigheter
+  // är "pixlar per 60-dels sekund" oavsett skärmens Hz.
+  const FRAME_MS = 1000 / 60;
+  const MAX_DT = 3; // undvik stora hopp t.ex. efter tab-byte
+  let lastTime = null;
+
   function loop(time) {
-    update(time);
+    const dt = lastTime === null ? 1 : Math.min((time - lastTime) / FRAME_MS, MAX_DT);
+    lastTime = time;
+
+    update(time, dt);
     draw();
     requestAnimationFrame(loop);
   }
