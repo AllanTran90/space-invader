@@ -28,19 +28,24 @@ export function spawnEnemies(level) {
 
 
 // 🔹 Uppdaterar enemies (rörelse)
-export function updateEnemies(enemies, canvasWidth) {
-  let shouldDrop = false;
+export function updateEnemies(enemies, canvasWidth, dt) {
+  // Hur långt formationen har åkt utanför kanten (0 = inte alls)
+  let overshoot = 0;
 
   enemies.forEach(enemy => {
-    enemy.x += enemy.speed * enemy.direction;
+    enemy.x += enemy.speed * enemy.direction * dt;
 
-    if (enemy.x <= 0 || enemy.x + enemy.w >= canvasWidth) {
-      shouldDrop = true;
+    if (enemy.x < 0) {
+      overshoot = Math.max(overshoot, -enemy.x);
+    } else if (enemy.x + enemy.w > canvasWidth) {
+      overshoot = Math.max(overshoot, enemy.x + enemy.w - canvasWidth);
     }
   });
 
-  if (shouldDrop) {
+  if (overshoot > 0) {
     enemies.forEach(enemy => {
+      // Flytta tillbaka innanför kanten så de inte vänder igen nästa bildruta
+      enemy.x -= overshoot * enemy.direction;
       enemy.direction *= -1;
       enemy.y += 20;
     });
