@@ -1,7 +1,7 @@
 import { createPlayer, movePlayer, DEFAULT_PLAYER_STATS } from "../entities/player.js";
 import { spawnEnemies, updateEnemies } from "../entities/enemies.js";
 import { shoot, updateBullets } from "../entities/bullets.js";
-import { spawnPowerUp, updatePowerUps } from "../entities/powerups.js";
+import { spawnPowerUp, updatePowerUps, clearPowerUpTimers, POWERUP_STYLES, EFFECT_DURATION } from "../entities/powerups.js";
 import { rectsOverlap } from "./utils.js";
 
 export function initGame() {
@@ -12,6 +12,10 @@ export function initGame() {
 
   const W = canvas.width;
   const H = canvas.height;
+
+  const START_HEALTH = 3;
+  const MAX_HEALTH = 5;
+  const ENEMY_SCORE = 100;
 
   let keys = new Set();
   let level = 1;
@@ -24,9 +28,11 @@ export function initGame() {
   let enemyBullets = [];
   let powerUps = [];
 
-  let playerHealth = 3;
+  let playerHealth = START_HEALTH;
   let lastShot = 0;
   let gameOver = false;
+
+  let collectedCounts = emptyCounts();
 
   let score = 0;
   let highScore = Number(localStorage.getItem("highScore")) || 0;
@@ -35,18 +41,23 @@ export function initGame() {
   // RESET GAME
   // -------------------
 
+  function emptyCounts() {
+    return Object.fromEntries(Object.keys(POWERUP_STYLES).map(type => [type, 0]));
+  }
+
   function resetGame() {
     level = 1;
     player = createPlayer(W, H);
-    clearTimeout(playerStats.rapidTimer);
+    clearPowerUpTimers(playerStats);
     playerStats = { ...DEFAULT_PLAYER_STATS };
 
     enemies = spawnEnemies(level);
     bullets = [];
     enemyBullets = [];
     powerUps = [];
+    collectedCounts = emptyCounts();
 
-    playerHealth = 3;
+    playerHealth = START_HEALTH;
     lastShot = 0;
     score = 0;
     gameOver = false;
@@ -123,7 +134,7 @@ export function initGame() {
           bullets.splice(bi, 1);
           enemies.splice(ei, 1);
 
-          score += 100;
+          score += ENEMY_SCORE;
 
           if (Math.random() < 0.2) {
             powerUps.push(spawnPowerUp(deadEnemy.x, deadEnemy.y));
@@ -133,6 +144,32 @@ export function initGame() {
         }
       }
     }
+  }
+
+  // -------------------
+  // POWERUP EFFECTS
+  // -------------------
+
+  function applyPowerUp(type) {
+    collectedCounts[type]++;
+
+    if (type === "life") {
+      playerHealth = Math.min(MAX_HEALTH, playerHealth + 1);
+    } else if (type === "bomb") {
+      detonateBomb();
+    }
+  }
+
+  // Rensar alla fiendekulor och spränger den nedersta fienderaden
+  function detonateBomb() {
+    enemyBullets = [];
+
+    if (enemies.length === 0) return;
+
+    const bottomY = Math.max(...enemies.map(e => e.y));
+    const before = enemies.length;
+    enemies = enemies.filter(e => e.y !== bottomY);
+    score += (before - enemies.length) * ENEMY_SCORE;
   }
 
   // -------------------
@@ -146,16 +183,16 @@ export function initGame() {
     movePlayer(player, keys, playerStats, W, dt);
 
     if (keys.has(" ") && time - lastShot > playerStats.fireRate) {
-      bullets.push(shoot(player, playerStats));
+      bullets.push(...shoot(player, playerStats));
       lastShot = time;
     }
 
     updateEnemies(enemies, W, dt);
-    updateBullets(bullets, dt);
+    updateBullets(bullets, dt, W);
     enemyShoot(dt);
     updateEnemyBullets(dt);
     handleCollisions();
-    updatePowerUps(powerUps, player, playerStats, rectsOverlap, H, dt);
+    updatePowerUps(powerUps, player, playerStats, rectsOverlap, H, dt).forEach(applyPowerUp);
 
     // Game over om en fiende når ner till spelaren
     if (enemies.some(e => e.y + e.h >= player.y)) {
@@ -201,19 +238,35 @@ export function initGame() {
     enemies.forEach(e => ctx.fillRect(e.x, e.y, e.w, e.h));
 
     // Powerups
-    ctx.fillStyle = "yellow";
-    powerUps.forEach(p => ctx.fillRect(p.x, p.y, p.w, p.h));
+    ctx.font = "bold 14px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    powerUps.forEach(p => {
+      const style = POWERUP_STYLES[p.type];
+      ctx.fillStyle = style.color;
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = "#050510";
+      ctx.fillText(style.label, p.x + p.w / 2, p.y + p.h / 2 + 1);
+    });
+    ctx.textBaseline = "alphabetic";
 
     // Health bar
     ctx.fillStyle = "red";
     ctx.fillRect(20, 20, playerHealth * 40, 15);
 
-    // Score
+    // Health text
     ctx.fillStyle = "white";
-    ctx.font = "20px Arial";
+    ctx.font = "14px Arial";
     ctx.textAlign = "left";
+    ctx.fillText(playerHealth + "/" + MAX_HEALTH, 20 + MAX_HEALTH * 40 + 10, 32);
+
+    // Score
+    ctx.font = "20px Arial";
     ctx.fillText("Score: " + score, 20, 60);
     ctx.fillText("Highscore: " + highScore, 20, 85);
+
+    drawActiveEffects();
+    drawCollectedCounts();
 
     // Game Over
     if (gameOver) {
@@ -226,6 +279,51 @@ export function initGame() {
     } else {
       resetBtn.style.display = "none";
     }
+  }
+
+  // Ritar en ikon för en power-up (färgad ruta med bokstav)
+  function drawPowerUpIcon(type, x, y, size) {
+    const style = POWERUP_STYLES[type];
+    ctx.fillStyle = style.color;
+    ctx.fillRect(x, y, size, size);
+    ctx.fillStyle = "#050510";
+    ctx.font = "bold 12px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(style.label, x + size / 2, y + size / 2 + 1);
+    ctx.textBaseline = "alphabetic";
+  }
+
+  // Aktiva tidsbegränsade effekter, med en mätare som krymper
+  function drawActiveEffects() {
+    const now = performance.now();
+    let y = 100;
+
+    ["rapid", "multi"].forEach(type => {
+      const remaining = (playerStats[type + "Until"] || 0) - now;
+      if (remaining <= 0) return;
+
+      drawPowerUpIcon(type, 20, y, 16);
+      ctx.fillStyle = "#222";
+      ctx.fillRect(42, y + 4, 100, 8);
+      ctx.fillStyle = POWERUP_STYLES[type].color;
+      ctx.fillRect(42, y + 4, 100 * Math.min(1, remaining / EFFECT_DURATION), 8);
+      y += 22;
+    });
+  }
+
+  // Antal fångade power-ups av varje typ, uppe till höger
+  function drawCollectedCounts() {
+    let y = 20;
+
+    Object.keys(POWERUP_STYLES).forEach(type => {
+      drawPowerUpIcon(type, W - 70, y, 16);
+      ctx.fillStyle = "white";
+      ctx.font = "14px Arial";
+      ctx.textAlign = "left";
+      ctx.fillText("× " + collectedCounts[type], W - 48, y + 13);
+      y += 22;
+    });
   }
 
   // dt = 1 motsvarar en bildruta i 60 fps, så alla hastigheter
